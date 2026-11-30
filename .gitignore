@@ -1,0 +1,8 @@
+node_modules/
+extension/dist/
+experiments/__pycache__/
+experiments/.cache/
+*.onnx
+*.onnx_data
+.DS_Store
+.env

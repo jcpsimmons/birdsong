@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Birdsong</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #111827;
+      --surface-2: #172033;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hi: #7dd3fc;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      width: 400px;
+      min-height: 520px;
+      max-height: 600px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), transparent);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .status-pill.is-ready {
+      color: var(--ok);
+      border-color: rgba(74, 222, 128, 0.35);
+      background: rgba(74, 222, 128, 0.1);
+    }
+
+    .status-pill.is-loading {
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .status-pill.is-error {
+      color: var(--err);
+      border-color: rgba(248, 113, 113, 0.35);
+      background: rgba(248, 113, 113, 0.1);
+    }
+
+    nav.tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 8px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    .tab-btn.is-active {
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      border-color: rgba(56, 189, 248, 0.25);
+    }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 14px;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.is-active {
+      display: block;
+    }
+
+    .subtabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 3px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .subtab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .subtab-btn.is-active {
+      background: var(--surface-2);
+      color: var(--accent-hi);
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .fit-meta {
+      font-size: 11px;
+      color: var(--accent-hi);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fit-meta.is-thread {
+      color: var(--warn);
+    }
+
+    .bar-track {
+      height: 4px;
+      width: 100%;
+      background: var(--border);
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.15s ease, background-color 0.15s ease;
+    }
+
+    .bar-fill.is-warn {
+      background: var(--warn);
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 13px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #233049;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b0f17;
+      flex: 1;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hi);
+    }
+
+    .btn-danger {
+      color: var(--err);
+      border-color: rgba(248, 113, 113, 0.25);
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 11px;
+    }
+
+    .msg {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .msg.is-error {
+      color: var(--err);
+    }
+
+    .msg.is-ok {
+      color: var(--ok);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-top: 10px;
+    }
+
+    .card.is-accent {
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-hi);
+    }
+
+    .card-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .key-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+
+    .key-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .key-title {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .key-handle {
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    .key-secret {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      word-break: break-all;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img class="brand-icon" src="icons/icon48.png" alt="" />
+      <span>Birdsong</span>
+    </div>
+    <span id="global-status" class="status-pill">Idle</span>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab-btn is-active" data-tab="playground">Playground</button>
+    <button type="button" class="tab-btn" data-tab="keyring">Keyring</button>
+    <button type="button" class="tab-btn" data-tab="model">Model</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: PLAYGROUND -->
+    <section id="tab-playground" class="tab-panel is-active">
+      <div class="subtabs">
+        <button type="button" class="subtab-btn is-active" data-mode="encode">Encode</button>
+        <button type="button" class="subtab-btn" data-mode="decode">Decode</button>
+      </div>
+
+      <!-- Encode Mode -->
+      <div id="mode-encode">
+        <div class="field">
+          <div class="label-row">
+            <label for="pg-secret">Secret Message</label>
+            <span id="pg-fit-meta" class="fit-meta">0 / 63 B · 1 tweet</span>
+          </div>
+          <textarea id="pg-secret" placeholder="Type a short message to hide inside an innocent X post..."></textarea>
+          <div class="bar-track"><div id="pg-fit-fill" class="bar-fill"></div></div>
+        </div>
+
+        <div class="grid-2 field">
+          <div>
+            <div class="label-row"><label for="pg-key-select">Key / Recipient</label></div>
+            <select id="pg-key-select"></select>
+          </div>
+          <div>
+            <div class="label-row"><label for="pg-topic">Cover Vibe</label></div>
+            <select id="pg-topic"></select>
+          </div>
+        </div>
+
+        <div class="grid-2 field">
+          <div>
+            <div class="label-row"><label for="pg-pass">Passphrase</label></div>
+            <input id="pg-pass" type="password" placeholder="Shared secret key" autocomplete="off" />
+          </div>
+          <div>
+            <div class="label-row"><label for="pg-handle">@Handle (Optional)</label></div>
+            <input id="pg-handle" type="text" placeholder="@author or blank" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="pg-encode-btn" type="button" class="btn btn-primary">Encode Cover Post</button>
+        </div>
+
+        <div id="pg-encode-status" class="msg"></div>
+        <div id="pg-encode-output"></div>
+      </div>
+
+      <!-- Decode Mode -->
+      <div id="mode-decode" class="hidden">
+        <div class="field">
+          <div class="label-row"><label for="pg-cover-input">Cover Post(s)</label></div>
+          <textarea id="pg-cover-input" placeholder="Paste a Birdsong X post (or multiple lines/tweets separated by ---) to decode..."></textarea>
+        </div>
+
+        <div class="grid-2 field">
+          <div>
+            <div class="label-row"><label for="pg-dec-pass">Passphrase (Manual)</label></div>
+            <input id="pg-dec-pass" type="password" placeholder="Leave blank to try keyring" autocomplete="off" />
+          </div>
+          <div>
+            <div class="label-row"><label for="pg-dec-handle">@Handle (Optional)</label></div>
+            <input id="pg-dec-handle" type="text" placeholder="@author or blank" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label-row"><label for="pg-dec-topic">Cover Vibe</label></div>
+          <select id="pg-dec-topic"></select>
+        </div>
+
+        <div class="btn-row">
+          <button id="pg-decode-btn" type="button" class="btn btn-primary">Decode</button>
+          <button id="pg-decode-keyring-btn" type="button" class="btn">Try Keyring</button>
+        </div>
+
+        <div id="pg-decode-status" class="msg"></div>
+        <div id="pg-decode-output"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: KEYRING -->
+    <section id="tab-keyring" class="tab-panel">
+      <div class="card" style="margin-top: 0; margin-bottom: 12px;">
+        <div class="card-head">
+          <span id="kr-form-title">Add Shared Key</span>
+          <button id="kr-cancel-edit" type="button" class="btn btn-sm hidden">Cancel Edit</button>
+        </div>
+        <input id="kr-edit-id" type="hidden" />
+        <div class="grid-2 field">
+          <div>
+            <div class="label-row"><label for="kr-label">Label</label></div>
+            <input id="kr-label" type="text" placeholder="e.g. Alice / Reading Group" />
+          </div>
+          <div>
+            <div class="label-row"><label for="kr-handle">@Handle (Optional)</label></div>
+            <input id="kr-handle" type="text" placeholder="@alice or blank" />
+          </div>
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label for="kr-key">Passphrase</label>
+            <button id="kr-gen-btn" type="button" class="btn btn-sm">Generate Random</button>
+          </div>
+          <input id="kr-key" type="text" placeholder="High-entropy shared passphrase" autocomplete="off" />
+        </div>
+        <div class="btn-row">
+          <button id="kr-save-btn" type="button" class="btn btn-primary">Save Key</button>
+        </div>
+        <div id="kr-form-status" class="msg"></div>
+      </div>
+
+      <div class="label-row" style="margin-bottom: 6px;">
+        <label>Saved Keys</label>
+        <span id="kr-count" class="fit-meta">0 keys</span>
+      </div>
+      <div id="kr-list"></div>
+    </section>
+
+    <!-- TAB 3: MODEL -->
+    <section id="tab-model" class="tab-panel">
+      <div class="field">
+        <div class="label-row"><label for="mdl-select">Language Model</label></div>
+        <select id="mdl-select"></select>
+        <div class="hint">Fine-tuned Birdsong 360M (~364 MB int8) removes prompt leaks &amp; cuts clean X posts. 135M (~136 MB) is ultra-light.</div>
+      </div>
+
+      <div class="field">
+        <div class="label-row"><label for="mdl-backend">Backend &amp; Precision</label></div>
+        <select id="mdl-backend">
+          <option value="wasm-int8">Wasm INT8 (Extension Standard, ~364 MB)</option>
+          <option value="wasm-fp32">Wasm FP32 (Full Precision, ~1.45 GB)</option>
+          <option value="webgpu">WebGPU Q4F16 (Fast, Stock ONNX only)</option>
+        </select>
+        <div class="hint">Wasm INT8 is deterministic across Chrome extension users via the bundled ORT Wasm binary. Sender &amp; receiver must use the same model &amp; precision.</div>
+      </div>
+
+      <div class="field">
+        <div class="label-row"><label for="mdl-topic">Default Cover Vibe</label></div>
+        <select id="mdl-topic"></select>
+      </div>
+
+      <div class="btn-row">
+        <button id="mdl-save-btn" type="button" class="btn">Save Settings</button>
+        <button id="mdl-preload-btn" type="button" class="btn btn-primary">Preload Model</button>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <div class="card-head">
+          <span>Download &amp; Engine Status</span>
+          <span id="mdl-pct">0%</span>
+        </div>
+        <div id="mdl-progress-text" class="hint" style="margin-top: 0;">Not loaded yet. Click Preload to cache locally.</div>
+        <div class="bar-track" style="margin-top: 8px;">
+          <div id="mdl-progress-fill" class="bar-fill"></div>
+        </div>
+      </div>
+      <div id="mdl-status-msg" class="msg"></div>
+    </section>
+  </main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
