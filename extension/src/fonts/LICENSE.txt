@@ -1,0 +1,3 @@
+bbt437.woff2 is a subset of "BigBlueTerm437 Nerd Font Mono".
+"BigBlue Terminal" by VileR (https://int10h.org), licensed CC BY-SA 4.0.
+Patched by Nerd Fonts (https://www.nerdfonts.com), MIT.

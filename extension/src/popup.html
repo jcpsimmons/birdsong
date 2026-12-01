@@ -4,410 +4,679 @@
   <meta charset="utf-8" />
   <title>Birdsong</title>
   <style>
+    /* Birdsong popup: NeoVim `murphy` colorscheme, BigBlueTerm437 (bbt437) on an 8x16 cell grid. */
+    @font-face {
+      font-family: 'BBT437';
+      src: url('fonts/bbt437.woff2') format('woff2');
+      font-display: block;
+    }
+
     :root {
-      --bg: #0b0f17;
-      --surface: #111827;
-      --surface-2: #172033;
-      --border: #1e293b;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-hi: #7dd3fc;
-      --ok: #4ade80;
-      --warn: #fbbf24;
-      --err: #f87171;
+      --bg: #000000;
+      --fg: #87ff87;
+      --fg-dim: #5f875f;
+      --status: #00008b;
+      --yellow: #ffff00;
+      --yellow-dim: #8c8c00;
+      --cyan: #00ffff;
+      --orange: #ffa700;
+      --magenta: #ff00ff;
+      --red: #ff0000;
+      --peach: #ffd7af;
+      --gray: #bcbcbc;
+      --teal: #00afaf;
+      --cursorline: #444444;
+      --tabfill: #303030;
+      --split: #3a3a3a;
+      --white: #ffffff;
+      --off: #6c6c6c;
+      --ch: 8px;
+      --row: 16px;
+      --gutter: 32px;
     }
 
     * {
       box-sizing: border-box;
+      border-radius: 0;
+    }
+
+    html {
+      background: var(--bg);
     }
 
     body {
       margin: 0;
-      width: 400px;
-      min-height: 520px;
-      max-height: 600px;
+      width: 460px;
+      height: 600px;
       background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 13px;
-      line-height: 1.4;
+      color: var(--fg);
+      font-family: 'BBT437', ui-monospace, Menlo, monospace;
+      font-size: 12px;
+      line-height: var(--row);
+      -webkit-font-smoothing: none;
+      font-smooth: never;
+      text-rendering: optimizeSpeed;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
 
-    header {
+    ::selection {
+      background: var(--cursorline);
+      color: var(--white);
+    }
+
+    a {
+      color: var(--cyan);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    /* scrollbars: one cell wide, square, teal thumb */
+    ::-webkit-scrollbar {
+      width: var(--ch);
+      height: var(--ch);
+      background: var(--tabfill);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--teal);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--cyan);
+    }
+
+    ::-webkit-scrollbar-corner {
+      background: var(--bg);
+    }
+
+    /* ---- tabline ---- */
+    header.tabline {
+      flex: none;
+      display: flex;
+      align-items: stretch;
+      height: 20px;
+      background: var(--tabfill);
+    }
+
+    nav.tabs {
+      display: flex;
+      gap: 2px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      margin: 0;
+      font: inherit;
+      line-height: 20px;
+      padding: 0 6px;
+      background: var(--cursorline);
+      color: var(--fg);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover:not(.is-active) {
+      color: var(--white);
+    }
+
+    .tab-btn.is-active {
+      background: var(--bg);
+      color: var(--white);
+    }
+
+    .tab-btn:focus-visible,
+    .subtab-btn:focus-visible,
+    .btn:focus-visible,
+    a:focus-visible {
+      outline: 1px solid var(--yellow);
+      outline-offset: -1px;
+    }
+
+    .tabline-right {
+      margin-left: auto;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px 10px;
-      border-bottom: 1px solid var(--border);
-      background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), transparent);
+      gap: var(--ch);
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-weight: 700;
-      font-size: 15px;
-      letter-spacing: -0.01em;
+      gap: 4px;
+      color: var(--magenta);
+      white-space: nowrap;
     }
 
     .brand-icon {
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
+      width: 16px;
+      height: 16px;
+      image-rendering: pixelated;
     }
 
     .status-pill {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 9999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
+      align-self: stretch;
+      line-height: 20px;
+      padding: 0 6px;
+      background: var(--cursorline);
+      color: var(--gray);
+      white-space: nowrap;
+    }
+
+    .status-pill::before {
+      content: '[';
+    }
+
+    .status-pill::after {
+      content: ']';
     }
 
     .status-pill.is-ready {
-      color: var(--ok);
-      border-color: rgba(74, 222, 128, 0.35);
-      background: rgba(74, 222, 128, 0.1);
+      background: var(--fg);
+      color: var(--bg);
     }
 
     .status-pill.is-loading {
-      color: var(--accent);
-      border-color: rgba(56, 189, 248, 0.35);
-      background: rgba(56, 189, 248, 0.1);
+      background: var(--cyan);
+      color: var(--bg);
     }
 
     .status-pill.is-error {
-      color: var(--err);
-      border-color: rgba(248, 113, 113, 0.35);
-      background: rgba(248, 113, 113, 0.1);
+      background: var(--red);
+      color: var(--white);
     }
 
-    nav.tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
-      padding: 8px 12px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
-    }
-
-    .tab-btn {
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 7px 8px;
-      border-radius: 9px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .tab-btn:hover {
-      color: var(--text);
-      background: var(--surface);
-    }
-
-    .tab-btn.is-active {
-      color: var(--accent);
-      background: rgba(56, 189, 248, 0.1);
-      border-color: rgba(56, 189, 248, 0.25);
-    }
-
+    /* ---- buffer ---- */
     main {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 12px 14px 14px;
+      padding: var(--row) var(--ch) var(--row) 0;
     }
 
     .tab-panel {
       display: none;
+      position: relative;
+      padding-left: var(--gutter);
+      counter-reset: ln;
     }
 
     .tab-panel.is-active {
       display: block;
     }
 
+    /* yellow line-number gutter: one number per buffer "line" (field, row, panel) */
+    .tab-panel > :is(.field, .btn-row, .card, .label-row, .subtabs),
+    .tab-panel > div:not(.card, .key-item) > :is(.field, .btn-row, .card),
+    #kr-list > .key-item {
+      counter-increment: ln;
+      position: relative;
+    }
+
+    .tab-panel > :is(.field, .btn-row, .card, .label-row, .subtabs)::before,
+    .tab-panel > div:not(.card, .key-item) > :is(.field, .btn-row, .card)::before,
+    #kr-list > .key-item::before {
+      content: counter(ln);
+      position: absolute;
+      top: 0;
+      left: calc(-1 * var(--gutter));
+      width: calc(var(--gutter) - var(--ch));
+      padding-right: 4px;
+      text-align: right;
+      color: var(--yellow-dim);
+      line-height: var(--row);
+      pointer-events: none;
+    }
+
+    .tab-panel > :is(.card)::before,
+    .tab-panel > div:not(.card, .key-item) > .card::before,
+    #kr-list > .key-item::before {
+      top: -7px;
+      left: calc(-1 * var(--gutter) - 3px);
+    }
+
+    .tab-panel :is(.field, .card, .key-item, .btn-row):focus-within::before {
+      color: var(--yellow);
+      background: var(--cursorline);
+    }
+
+    /* :encode / :decode buffer switch */
     .subtabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      padding: 3px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      margin-bottom: 12px;
+      display: flex;
+      gap: var(--ch);
+      margin-bottom: var(--row);
     }
 
     .subtab-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px;
-      border-radius: 7px;
+      appearance: none;
+      border: 1px solid var(--split);
+      margin: 0;
+      font: inherit;
+      line-height: 18px;
+      padding: 0 var(--ch);
+      background: var(--tabfill);
+      color: var(--fg);
       cursor: pointer;
     }
 
+    .subtab-btn:hover:not(.is-active) {
+      color: var(--white);
+      background: var(--cursorline);
+    }
+
     .subtab-btn.is-active {
-      background: var(--surface-2);
-      color: var(--accent-hi);
+      background: var(--fg);
+      border-color: var(--fg);
+      color: var(--bg);
     }
 
     .field {
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
 
     .label-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: var(--ch);
+      min-height: var(--row);
       margin-bottom: 4px;
     }
 
     label {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
+      color: var(--cyan);
+      font-size: inherit;
+      font-weight: normal;
     }
 
     .fit-meta {
-      font-size: 11px;
-      color: var(--accent-hi);
-      font-variant-numeric: tabular-nums;
+      color: var(--yellow);
+      white-space: nowrap;
     }
 
     .fit-meta.is-thread {
-      color: var(--warn);
+      color: var(--orange);
     }
 
+    /* block-character meter: 6px cell, 2px gap, like a row of ▮ */
     .bar-track {
-      height: 4px;
+      height: 8px;
       width: 100%;
-      background: var(--border);
-      border-radius: 9999px;
+      margin-top: 4px;
+      background: repeating-linear-gradient(90deg, var(--tabfill) 0 6px, transparent 6px 8px);
       overflow: hidden;
-      margin-top: 5px;
     }
 
     .bar-fill {
       height: 100%;
       width: 0%;
-      background: var(--accent);
-      transition: width 0.15s ease, background-color 0.15s ease;
+      background: repeating-linear-gradient(90deg, var(--fg) 0 6px, transparent 6px 8px);
+      transition: width 0.15s steps(4, end);
     }
 
     .bar-fill.is-warn {
-      background: var(--warn);
+      background: repeating-linear-gradient(90deg, var(--orange) 0 6px, transparent 6px 8px);
     }
 
     input,
     select,
     textarea {
+      display: block;
       width: 100%;
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-family: inherit;
-      font-size: 13px;
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--teal);
+      border-radius: 0;
+      padding: 3px 7px;
+      font: inherit;
+      line-height: var(--row);
       outline: none;
-      transition: border-color 0.15s ease;
+      caret-color: var(--white);
+      appearance: none;
+      -webkit-appearance: none;
+      box-shadow: none;
+    }
+
+    input:hover,
+    select:hover,
+    textarea:hover {
+      border-color: var(--cyan);
     }
 
     input:focus,
     select:focus,
     textarea:focus {
-      border-color: var(--accent);
+      border-color: var(--yellow);
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: var(--fg-dim);
+      opacity: 1;
+    }
+
+    input::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+      opacity: 0.6;
+    }
+
+    select {
+      padding-right: 24px;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffff00' d='M0 0h8v1H0zM1 1h6v1H1zM2 2h4v1H2zM3 3h2v1H3z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+    }
+
+    select option {
+      background: var(--bg);
+      color: var(--fg);
     }
 
     textarea {
-      min-height: 76px;
+      min-height: 80px;
       resize: vertical;
     }
 
     .grid-2 {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--ch) 12px;
     }
 
     .btn-row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin-top: 8px;
+      flex-wrap: wrap;
+      gap: var(--ch);
+      margin-top: var(--ch);
     }
 
     .btn {
+      appearance: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      border-radius: 9999px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 8px 13px;
+      gap: var(--ch);
+      margin: 0;
+      border: 1px solid var(--teal);
+      border-radius: 0;
+      background: var(--tabfill);
+      color: var(--fg);
+      font: inherit;
+      line-height: var(--row);
+      padding: 3px 15px;
       cursor: pointer;
-      transition: background-color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
     }
 
     .btn:hover:not(:disabled) {
-      background: #233049;
+      background: var(--cursorline);
+      color: var(--white);
+    }
+
+    .btn:active:not(:disabled) {
+      background: var(--teal);
+      color: var(--bg);
     }
 
     .btn:disabled {
-      opacity: 0.5;
+      color: var(--off);
+      border-color: var(--split);
       cursor: not-allowed;
     }
 
     .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #0b0f17;
+      background: var(--fg);
+      border-color: var(--fg);
+      color: var(--bg);
       flex: 1;
     }
 
     .btn-primary:hover:not(:disabled) {
-      background: var(--accent-hi);
+      background: var(--white);
+      border-color: var(--white);
+      color: var(--bg);
+    }
+
+    .btn-primary:disabled {
+      background: var(--split);
+      border-color: var(--split);
+      color: var(--off);
     }
 
     .btn-danger {
-      color: var(--err);
-      border-color: rgba(248, 113, 113, 0.25);
+      color: var(--red);
+      border-color: var(--red);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--red);
+      color: var(--white);
     }
 
     .btn-sm {
-      padding: 4px 10px;
-      font-size: 11px;
+      padding: 0 7px;
+      line-height: 14px;
     }
 
     .msg {
-      margin-top: 8px;
-      font-size: 12px;
-      color: var(--muted);
+      margin-top: var(--ch);
+      color: var(--gray);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg:empty {
+      display: none;
     }
 
     .msg.is-error {
-      color: var(--err);
+      background: var(--red);
+      color: var(--white);
+      padding: 0 var(--ch);
     }
 
     .msg.is-ok {
-      color: var(--ok);
+      color: var(--fg);
     }
 
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      margin-top: 10px;
+    /* panels: teal double rule, magenta :title notched into the top edge */
+    .card,
+    .key-item {
+      position: relative;
+      background: var(--bg);
+      border: 3px double var(--teal);
+      padding: 12px 8px 8px;
+      margin-top: 20px;
+    }
+
+    .key-item {
+      margin-top: 0;
+      margin-bottom: 20px;
+    }
+
+    #kr-list {
+      padding-top: 8px;
     }
 
     .card.is-accent {
-      border-color: rgba(56, 189, 248, 0.35);
+      border-color: var(--teal);
     }
 
-    .card-head {
+    .card-head,
+    .key-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--accent-hi);
+      gap: var(--ch);
+      height: var(--row);
+      margin: -22px 0 8px;
+      padding: 0 var(--ch);
+      background: transparent;
+    }
+
+    .card-head > *,
+    .key-top > * {
+      background: var(--bg);
+      padding: 0 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .card-head > span:first-child,
+    .key-title {
+      color: var(--magenta);
+    }
+
+    .card-head > span:first-child::before,
+    .key-title::before {
+      content: ':';
+    }
+
+    .card-head > span:not(:first-child) {
+      color: var(--yellow);
+    }
+
+    .card-head > .btn,
+    .key-top > .btn {
+      padding: 0 7px;
+      background: var(--tabfill);
+      overflow: visible;
     }
 
     .card-body {
       white-space: pre-wrap;
       word-break: break-word;
-      font-size: 13px;
-      color: var(--text);
-    }
-
-    .key-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      margin-bottom: 8px;
-    }
-
-    .key-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 4px;
+      color: var(--fg);
     }
 
     .key-title {
-      font-weight: 700;
-      color: var(--text);
+      font-weight: normal;
     }
 
     .key-handle {
-      font-size: 11px;
-      color: var(--accent);
+      color: var(--cyan);
     }
 
     .key-secret {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 8px;
+      color: var(--peach);
+      margin-bottom: var(--ch);
       word-break: break-all;
     }
 
+    .key-item .btn-row {
+      margin-top: 0;
+    }
+
     .hint {
-      font-size: 11px;
-      color: var(--muted);
+      color: var(--orange);
       margin-top: 4px;
+    }
+
+    .hint::before {
+      content: '" ';
     }
 
     .hidden {
       display: none !important;
     }
+
+    /* ---- statusline + cmdline ---- */
+    .statusline {
+      flex: none;
+      display: flex;
+      align-items: stretch;
+      height: var(--row);
+      background: var(--status);
+      color: var(--white);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .statusline > span {
+      padding: 0 var(--ch);
+    }
+
+    .sl-mode {
+      background: var(--fg);
+      color: var(--bg);
+    }
+
+    .sl-file::after {
+      content: ' [+]';
+      color: var(--gray);
+    }
+
+    .sl-right {
+      margin-left: auto;
+    }
+
+    .cmdline {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: var(--ch);
+      height: 20px;
+      padding: 0 var(--ch);
+      background: var(--bg);
+      color: var(--white);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .cmdline a {
+      color: var(--cyan);
+    }
+
+    .cmd-comment {
+      color: var(--orange);
+    }
+
+    .cmd-cursor {
+      display: inline-block;
+      width: var(--ch);
+      height: 14px;
+      background: var(--white);
+      animation: cursor-blink 1.06s steps(1, end) infinite;
+    }
+
+    @keyframes cursor-blink {
+      50% {
+        visibility: hidden;
+      }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <img class="brand-icon" src="icons/icon48.png" alt="" />
-      <span>Birdsong</span>
+  <header class="tabline">
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" data-tab="playground">1:playground</button>
+      <button type="button" class="tab-btn" data-tab="keyring">2:keyring</button>
+      <button type="button" class="tab-btn" data-tab="model">3:model</button>
+    </nav>
+    <div class="tabline-right">
+      <div class="brand">
+        <span>birdsong</span>
+      </div>
+      <span id="global-status" class="status-pill">Idle</span>
     </div>
-    <span id="global-status" class="status-pill">Idle</span>
   </header>
-
-  <nav class="tabs" role="tablist">
-    <button type="button" class="tab-btn is-active" data-tab="playground">Playground</button>
-    <button type="button" class="tab-btn" data-tab="keyring">Keyring</button>
-    <button type="button" class="tab-btn" data-tab="model">Model</button>
-  </nav>
 
   <main>
     <!-- TAB 1: PLAYGROUND -->
     <section id="tab-playground" class="tab-panel is-active">
       <div class="subtabs">
-        <button type="button" class="subtab-btn is-active" data-mode="encode">Encode</button>
-        <button type="button" class="subtab-btn" data-mode="decode">Decode</button>
+        <button type="button" class="subtab-btn is-active" data-mode="encode">:encode</button>
+        <button type="button" class="subtab-btn" data-mode="decode">:decode</button>
       </div>
 
       <!-- Encode Mode -->
@@ -427,8 +696,8 @@
             <select id="pg-key-select"></select>
           </div>
           <div>
-            <div class="label-row"><label for="pg-topic">Cover Vibe</label></div>
-            <select id="pg-topic"></select>
+            <div class="label-row"><label for="pg-topic">Cover Vibe (any text)</label></div>
+            <input id="pg-topic" type="text" autocomplete="off" />
           </div>
         </div>
 
@@ -470,8 +739,8 @@
         </div>
 
         <div class="field">
-          <div class="label-row"><label for="pg-dec-topic">Cover Vibe</label></div>
-          <select id="pg-dec-topic"></select>
+          <div class="label-row"><label for="pg-dec-topic">Cover Vibe (type anything)</label></div>
+          <input id="pg-dec-topic" type="text" autocomplete="off" />
         </div>
 
         <div class="btn-row">
@@ -530,6 +799,39 @@
         <div class="hint">Fine-tuned Birdsong 360M (~364 MB int8) removes prompt leaks &amp; cuts clean X posts. 135M (~136 MB) is ultra-light.</div>
       </div>
 
+      <div id="mdl-custom-fields" class="card hidden" style="margin-bottom: 12px;">
+        <div class="card-head"><span>:e custom.model</span></div>
+        <div class="field">
+          <div class="label-row"><label for="mdl-custom-id">Hugging Face repo id</label></div>
+          <input id="mdl-custom-id" type="text" class="input" placeholder="onnx-community/Qwen2.5-0.5B-Instruct" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <div class="label-row"><label for="mdl-custom-dtype">dtype</label></div>
+            <select id="mdl-custom-dtype">
+              <option value="int8">int8</option>
+              <option value="q4f16">q4f16</option>
+              <option value="fp16">fp16</option>
+              <option value="fp32">fp32</option>
+              <option value="q4">q4</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="label-row"><label for="mdl-custom-format">Prompt format</label></div>
+            <select id="mdl-custom-format">
+              <option value="chatml-user">ChatML, user only (fine-tuned style)</option>
+              <option value="chatml-system">ChatML + system prompt (stock SmolLM2)</option>
+              <option value="chat-template">Tokenizer chat template</option>
+              <option value="raw">Raw (vibe + newline)</option>
+            </select>
+          </div>
+        </div>
+        <div class="hint">The repo needs an ONNX export that transformers.js can load (onnx/model_&lt;dtype&gt;.onnx plus tokenizer files). Sender and receiver must use the exact same model, dtype, backend and vibe, or decoding fails. Custom models are not verified for determinism; pick the same backend on both sides.</div>
+        <div class="btn-row">
+          <button id="mdl-custom-remove" type="button" class="btn btn-sm">Remove saved model</button>
+        </div>
+      </div>
+
       <div class="field">
         <div class="label-row"><label for="mdl-backend">Backend &amp; Precision</label></div>
         <select id="mdl-backend">
@@ -542,7 +844,7 @@
 
       <div class="field">
         <div class="label-row"><label for="mdl-topic">Default Cover Vibe</label></div>
-        <select id="mdl-topic"></select>
+        <input id="mdl-topic" type="text" />
       </div>
 
       <div class="btn-row">
@@ -563,6 +865,17 @@
       <div id="mdl-status-msg" class="msg"></div>
     </section>
   </main>
+
+  <footer class="statusline">
+    <span class="sl-mode">NORMAL</span>
+    <span class="sl-file">birdsong.popup</span>
+    <span class="sl-right">bbt437 · murphy</span>
+  </footer>
+  <div class="cmdline">
+    <a href="https://pdl.wtf" target="_blank" rel="noopener">:e pdl.wtf</a>
+    <span class="cmd-comment">" plausible deniability labs</span>
+    <span class="cmd-cursor" aria-hidden="true"></span>
+  </div>
 
   <script type="module" src="popup.js"></script>
 </body>

@@ -5,9 +5,11 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node --test packages/core/test/compress.test.js packages/core/test/packet.test.js packages/core/test/arith.test.js",
+    "test": "node --test packages/core/test/compress.test.js packages/core/test/packet.test.js packages/core/test/arith.test.js packages/core/test/prompts.test.js",
     "test:e2e": "node --test packages/core/test/e2e_model.test.js",
-    "build:ext": "node extension/build.mjs"
+    "build:ext": "node extension/build.mjs",
+    "package:store": "node extension/package-store.mjs",
+    "store:assets": "node store/make-assets.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.4.0"

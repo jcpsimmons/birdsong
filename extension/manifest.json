@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Birdsong",
   "version": "0.1.0",
-  "description": "Hide encrypted messages inside natural X posts using local SmolLM2 arithmetic-coding steganography.",
+  "description": "Hide an encrypted message inside an ordinary X post. A language model on your computer writes the text. No servers of ours.",
   "permissions": [
     "storage",
     "offscreen"
@@ -46,14 +46,5 @@
       "run_at": "document_idle"
     }
   ],
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "wasm/*"
-      ],
-      "matches": [
-        "<all_urls>"
-      ]
-    }
-  ]
+  "homepage_url": "https://github.com/jcpsimmons/birdsong"
 }

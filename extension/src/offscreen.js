@@ -4,11 +4,15 @@ import {
   MODELS,
   DEFAULT_TOPIC,
   TOPIC_PRESETS,
+  validateModelRepoId,
+  CUSTOM_DTYPES,
 } from '../../packages/core/src/index.js';
 
 // CRITICAL for Chrome MV3 CSP: never fetch ORT Wasm binaries from a remote CDN.
 const WASM_BASE = chrome.runtime.getURL('wasm/');
 env.allowLocalModels = false;
+env.allowRemoteModels = true;
+env.remoteHost = 'https://huggingface.co/';
 if (env.backends?.onnx?.wasm) {
   env.backends.onnx.wasm.wasmPaths = WASM_BASE;
   // Single-threaded Wasm avoids SharedArrayBuffer / COOP-COEP requirements in extension pages.
@@ -27,6 +31,7 @@ let state = {
   modelId: DEFAULT_CONFIG.modelId,
   dtype: DEFAULT_CONFIG.dtype,
   device: DEFAULT_CONFIG.device,
+  promptFormat: undefined,
   progress: null,
   error: null,
 };
@@ -42,19 +47,45 @@ function resolveDefaultConfig() {
 }
 
 function normalizeConfig(opts = {}) {
-  const modelId = opts.modelId || state.modelId || DEFAULT_CONFIG.modelId;
+  const modelId = String(opts.modelId || state.modelId || DEFAULT_CONFIG.modelId).trim();
   const device = opts.device || state.device || DEFAULT_CONFIG.device;
   const modelMeta = MODELS?.[modelId];
-  const supportedDtypes = modelMeta?.dtypes || ['int8'];
-  let dtype = opts.dtype || (device === 'webgpu' && supportedDtypes.includes('q4f16') ? 'q4f16' : (modelMeta?.defaultDtype || 'int8'));
-  if (!supportedDtypes.includes(dtype)) {
-    dtype = modelMeta?.defaultDtype || 'int8';
+  if (!modelMeta) {
+    // Custom (bring-your-own) model: trust the requested dtype and prompt format.
+    const check = validateModelRepoId(modelId);
+    if (!check.ok) throw new Error(check.error);
+    const dtype = opts.dtype || 'int8';
+    if (!CUSTOM_DTYPES.includes(dtype)) throw new Error(`Unsupported dtype: ${dtype}`);
+    return { modelId, dtype, device, promptFormat: opts.promptFormat || 'chatml-user' };
   }
-  return { modelId, dtype, device };
+  const supportedDtypes = modelMeta.dtypes || ['int8'];
+  let dtype = opts.dtype || (device === 'webgpu' && supportedDtypes.includes('q4f16') ? 'q4f16' : (modelMeta.defaultDtype || 'int8'));
+  if (!supportedDtypes.includes(dtype)) {
+    dtype = modelMeta.defaultDtype || 'int8';
+  }
+  return { modelId, dtype, device, promptFormat: undefined };
 }
 
 function configKey(cfg) {
-  return `${cfg.modelId}::${cfg.dtype}::${cfg.device}`;
+  return `${cfg.modelId}::${cfg.dtype}::${cfg.device}::${cfg.promptFormat || ''}`;
+}
+
+/** Turn raw transformers.js load failures into something a user can act on. */
+function explainLoadError(err, cfg) {
+  const raw = err?.message || String(err);
+  const isBuiltin = Boolean(MODELS?.[cfg.modelId]);
+  if (isBuiltin) return raw;
+  const suffix = cfg.dtype === 'fp32' ? 'model.onnx' : `model_${cfg.dtype}.onnx`;
+  if (/404|not found|could not locate|Could not locate/i.test(raw)) {
+    return `Could not find ${cfg.modelId} (${cfg.dtype}) on Hugging Face. The repo needs tokenizer files and onnx/${suffix}. Check the repo id and dtype. (${raw})`;
+  }
+  if (/401|403|gated|unauthorized/i.test(raw)) {
+    return `${cfg.modelId} is private or gated, so the extension cannot download it. (${raw})`;
+  }
+  if (/Failed to fetch|NetworkError|network/i.test(raw)) {
+    return `Network error while downloading ${cfg.modelId}. Check your connection and try again. (${raw})`;
+  }
+  return `Could not load ${cfg.modelId} (${cfg.dtype}): ${raw}`;
 }
 
 function broadcastProgress(extra = {}) {
@@ -102,6 +133,7 @@ async function ensureEngineLoaded(opts = {}) {
     modelId: cfg.modelId,
     dtype: cfg.dtype,
     device: cfg.device,
+    promptFormat: cfg.promptFormat,
     progress: { status: 'initiate', progress: 0 },
     error: null,
   };
@@ -111,6 +143,7 @@ async function ensureEngineLoaded(opts = {}) {
     modelId: cfg.modelId,
     dtype: cfg.dtype,
     device: cfg.device,
+    promptFormat: cfg.promptFormat,
     wasmPaths: WASM_BASE,
     onProgress: (info) => {
       state.progress = info;
@@ -136,10 +169,10 @@ async function ensureEngineLoaded(opts = {}) {
       state = {
         ...state,
         status: 'error',
-        error: err?.message || String(err),
+        error: explainLoadError(err, cfg),
       };
       broadcastProgress();
-      throw err;
+      throw new Error(state.error);
     } finally {
       loadPromise = null;
     }

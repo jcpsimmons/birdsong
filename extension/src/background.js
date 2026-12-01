@@ -1,4 +1,11 @@
-import { MODELS, DEFAULT_TOPIC } from '../../packages/core/src/index.js';
+import {
+  MODELS,
+  DEFAULT_TOPIC,
+  TOPIC_PRESETS,
+  PROMPT_FORMATS,
+  CUSTOM_DTYPES,
+  validateModelRepoId,
+} from '../../packages/core/src/index.js';
 
 const OFFSCREEN_PATH = 'offscreen.html';
 const STORAGE_KEYS = {
@@ -74,22 +81,74 @@ async function getSettings() {
   };
 }
 
+function cleanCustomModels(list) {
+  const out = [];
+  const seen = new Set();
+  for (const m of Array.isArray(list) ? list : []) {
+    const check = validateModelRepoId(m?.id);
+    if (!check.ok || MODELS?.[check.id] || seen.has(check.id)) continue;
+    seen.add(check.id);
+    out.push({
+      id: check.id,
+      dtype: CUSTOM_DTYPES.includes(m.dtype) ? m.dtype : 'int8',
+      promptFormat: Object.hasOwn(PROMPT_FORMATS, m.promptFormat) ? m.promptFormat : 'chatml-user',
+      label: String(m.label || check.id).trim().slice(0, 80) || check.id,
+    });
+  }
+  return out.slice(0, 12);
+}
+
+/** Settings fields that describe the active model, resolved for built-in or custom. */
+function activeModelFields(settings) {
+  const custom = (settings.customModels || []).find((m) => m.id === settings.modelId);
+  return {
+    modelId: settings.modelId,
+    dtype: settings.dtype,
+    device: settings.device,
+    ...(custom ? { promptFormat: custom.promptFormat } : {}),
+  };
+}
+
 async function saveSettings(partial) {
   const current = await getSettings();
   const next = { ...current, ...partial };
+  if (partial.customModels !== undefined) next.customModels = cleanCustomModels(partial.customModels);
+  const custom = (next.customModels || []).find((m) => m.id === next.modelId);
   const modelMeta = MODELS?.[next.modelId];
-  const supported = modelMeta?.dtypes || ['int8'];
-  if ((partial.device || partial.modelId) && !partial.dtype) {
-    next.dtype =
-      next.device === 'webgpu' && supported.includes('q4f16')
-        ? 'q4f16'
-        : modelMeta?.defaultDtype || 'int8';
-  }
-  if (!supported.includes(next.dtype)) {
-    next.dtype = modelMeta?.defaultDtype || 'int8';
+  if (custom) {
+    if (!partial.dtype) next.dtype = custom.dtype;
+    if (!CUSTOM_DTYPES.includes(next.dtype)) next.dtype = custom.dtype;
+  } else {
+    if (!modelMeta) {
+      // Unknown id that is not a saved custom model: fall back to the default model.
+      next.modelId = DEFAULT_SETTINGS.modelId;
+    }
+    const meta = MODELS?.[next.modelId];
+    const supported = meta?.dtypes || ['int8'];
+    if ((partial.device || partial.modelId) && !partial.dtype) {
+      next.dtype =
+        next.device === 'webgpu' && supported.includes('q4f16')
+          ? 'q4f16'
+          : meta?.defaultDtype || 'int8';
+    }
+    if (!supported.includes(next.dtype)) {
+      next.dtype = meta?.defaultDtype || 'int8';
+    }
   }
   await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: next });
   return next;
+}
+
+function modelPayload(settings, payload = {}) {
+  const base = activeModelFields(settings);
+  const modelId = payload.modelId || base.modelId;
+  const custom = (settings.customModels || []).find((m) => m.id === modelId);
+  return {
+    modelId,
+    dtype: payload.dtype || base.dtype,
+    device: payload.device || base.device,
+    ...(custom ? { promptFormat: payload.promptFormat || custom.promptFormat } : {}),
+  };
 }
 
 async function getKeyring() {
@@ -175,11 +234,7 @@ async function handleMessage(msg) {
 
     case 'PRELOAD': {
       const settings = await getSettings();
-      return sendToOffscreen('PRELOAD', {
-        modelId: payload.modelId || settings.modelId,
-        dtype: payload.dtype || settings.dtype,
-        device: payload.device || settings.device,
-      });
+      return sendToOffscreen('PRELOAD', modelPayload(settings, payload));
     }
 
     case 'ENCODE':
@@ -189,9 +244,7 @@ async function handleMessage(msg) {
       const settings = await getSettings();
       return sendToOffscreen(type, {
         ...payload,
-        modelId: payload.modelId || settings.modelId,
-        dtype: payload.dtype || settings.dtype,
-        device: payload.device || settings.device,
+        ...modelPayload(settings, payload),
         topic: payload.topic || payload.topicPrompt || settings.defaultTopic,
       });
     }
@@ -210,12 +263,25 @@ async function handleMessage(msg) {
         };
       }
 
+      // Custom vibes are part of the keystream salt, so keyring decode has to try
+      // every vibe this user has encoded or decoded with, not just the presets.
+      const topics =
+        Array.isArray(payload.topics) && payload.topics.length > 0
+          ? payload.topics
+          : [
+              ...new Set([
+                settings.defaultTopic || DEFAULT_TOPIC,
+                DEFAULT_TOPIC,
+                ...Object.keys(TOPIC_PRESETS),
+                ...(Array.isArray(settings.customTopics) ? settings.customTopics : []),
+              ]),
+            ];
+
       return sendToOffscreen('TRY_DECODE_KEYRING', {
         ...payload,
+        topics,
         keyring: effectiveKeyring,
-        modelId: payload.modelId || settings.modelId,
-        dtype: payload.dtype || settings.dtype,
-        device: payload.device || settings.device,
+        ...modelPayload(settings, payload),
       });
     }
 

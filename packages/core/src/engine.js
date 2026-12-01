@@ -15,7 +15,7 @@ import {
 import { packText, unpackText } from './compress.js';
 import { deriveKeystream, normalizeHandle } from './crypto.js';
 import { decodePacket, encodePacket, splitIntoPackets } from './packet.js';
-import { DEFAULT_PARAMS, DEFAULT_TOPIC, formatSmolLM2Prompt, resolveTopicPrompt } from './prompts.js';
+import { DEFAULT_PARAMS, DEFAULT_TOPIC, formatSmolLM2Prompt, resolveTopicPrompt, resolvePromptFormat } from './prompts.js';
 
 const MAX_ENCODE_STEPS = 220;
 const MAX_SINGLE_PACKET_BYTES = 66; // 3-byte header+MAC + 63-byte max payload
@@ -76,6 +76,7 @@ export class BirdsongEngine {
    * @param {{
    *   modelId?: string,
    *   dtype?: string,
+   *   promptFormat?: string,
    *   device?: string,
    *   wasmPaths?: string|object|null,
    *   onProgress?: Function|null,
@@ -84,12 +85,14 @@ export class BirdsongEngine {
   constructor({
     modelId = DEFAULT_PARAMS.modelId,
     dtype = DEFAULT_PARAMS.dtype,
+    promptFormat = undefined,
     device = DEFAULT_PARAMS.device,
     wasmPaths = null,
     onProgress = null,
   } = {}) {
     this.modelId = modelId;
     this.dtype = dtype;
+    this.promptFormat = promptFormat;
     this.device = device;
     this.wasmPaths = wasmPaths;
     this.onProgress = onProgress;
@@ -99,6 +102,29 @@ export class BirdsongEngine {
     this.tokenizer = null;
     this.model = null;
     this.specialIds = new Set();
+  }
+
+  /**
+   * Build the prompt string for a topic using this engine's prompt format.
+   * @param {string} topicPrompt
+   * @returns {string}
+   */
+  _promptText(topicPrompt) {
+    const format = resolvePromptFormat({ promptFormat: this.promptFormat, modelId: this.modelId });
+    if (format === 'chat-template') {
+      if (!this.tokenizer?.chat_template && !this.tokenizer?.apply_chat_template) {
+        throw new Error('This model has no chat template; pick another prompt format.');
+      }
+      try {
+        return this.tokenizer.apply_chat_template(
+          [{ role: 'user', content: resolveTopicPrompt(topicPrompt) }],
+          { tokenize: false, add_generation_prompt: true },
+        );
+      } catch (err) {
+        throw new Error(`This model has no usable chat template (${err?.message || err}); pick another prompt format.`);
+      }
+    }
+    return formatSmolLM2Prompt(topicPrompt, { modelId: this.modelId, promptFormat: format });
   }
 
   /**
@@ -223,7 +249,7 @@ export class BirdsongEngine {
     const bitstream = bytesToBits(ciphertext).concat(bytesToBits(padBytes));
     const encoder = new ArithEncoder(bitstream);
 
-    const promptText = formatSmolLM2Prompt(topicPrompt, { modelId: this.modelId });
+    const promptText = this._promptText(topicPrompt);
     const promptIds = this.tokenizer.encode(promptText, { add_special_tokens: false });
     const prefixIds = [...promptIds];
     let prefixText = this.tokenizer.decode(prefixIds, {
@@ -324,7 +350,7 @@ export class BirdsongEngine {
       return { ok: false, bits: [], error: 'Empty cover text' };
     }
 
-    const promptText = formatSmolLM2Prompt(topicPrompt, { modelId: this.modelId });
+    const promptText = this._promptText(topicPrompt);
     const promptIds = this.tokenizer.encode(promptText, { add_special_tokens: false });
     const fullIds = this.tokenizer.encode(promptText + cleanCover, { add_special_tokens: false });
 

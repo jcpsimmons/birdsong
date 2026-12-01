@@ -123,15 +123,34 @@ async function build() {
     [path.join(__dirname, 'manifest.json'), path.join(DIST_DIR, 'manifest.json')],
     [path.join(SRC_DIR, 'popup.html'), path.join(DIST_DIR, 'popup.html')],
     [path.join(SRC_DIR, 'offscreen.html'), path.join(DIST_DIR, 'offscreen.html')],
-    [path.join(SRC_DIR, 'content.css'), path.join(DIST_DIR, 'content.css')],
   ];
   for (const [src, dst] of staticCopies) {
     fs.copyFileSync(src, dst);
   }
 
+  // content.css runs on x.com: inline the font as a data URI so the extension
+  // exposes no web_accessible_resources a page could probe to detect it.
+  const fontB64 = fs.readFileSync(path.join(SRC_DIR, 'fonts', 'bbt437.woff2')).toString('base64');
+  const contentCss = fs
+    .readFileSync(path.join(SRC_DIR, 'content.css'), 'utf8')
+    .replace(
+      "url('chrome-extension://__MSG_@@extension_id__/fonts/bbt437.woff2')",
+      `url('data:font/woff2;base64,${fontB64}')`
+    );
+  if (!contentCss.includes('data:font/woff2;base64,')) {
+    throw new Error('content.css font-face url not found for inlining');
+  }
+  fs.writeFileSync(path.join(DIST_DIR, 'content.css'), contentCss);
+
   for (const icon of iconFiles) {
     fs.copyFileSync(path.join(ICONS_DIR, icon), path.join(DIST_ICONS_DIR, icon));
   }
+
+  // 4b. Copy bundled fonts (BigBlueTerm437 subset used by popup.html and content.css)
+  const srcFontsDir = path.join(SRC_DIR, 'fonts');
+  const distFontsDir = path.join(DIST_DIR, 'fonts');
+  fs.cpSync(srcFontsDir, distFontsDir, { recursive: true });
+  assertNonEmptyFile(path.join(distFontsDir, 'bbt437.woff2'), 'fonts/bbt437.woff2');
 
   // 5. Copy all ort-wasm*.wasm and ort-wasm*.mjs into dist/wasm/
   const ortFiles = collectOrtWasmFiles();

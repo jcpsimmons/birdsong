@@ -10,6 +10,10 @@ export {
   DEFAULT_PARAMS,
   resolveTopicPrompt,
   formatSmolLM2Prompt,
+  resolvePromptFormat,
+  validateModelRepoId,
+  PROMPT_FORMATS,
+  CUSTOM_DTYPES,
 } from './prompts.js';
 export { compress, decompress, packText, unpackText } from './compress.js';
 export { normalizeHandle, deriveKeystream, computeMac16 } from './crypto.js';

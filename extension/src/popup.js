@@ -4,7 +4,9 @@ import {
   DEFAULT_TOPIC,
   estimateFit,
   normalizeHandle,
+  validateModelRepoId,
 } from '../../packages/core/src/index.js';
+import { attachVibeCombo, fillVibeList, rememberVibe, setVibe, vibeValue } from './vibe.js';
 
 function sendBg(type, payload = {}) {
   return new Promise((resolve, reject) => {
@@ -47,22 +49,6 @@ function getModelList() {
       dtypes: ['int8'],
     },
   ];
-}
-
-function getTopicList() {
-  const raw = Array.isArray(TOPIC_PRESETS)
-    ? TOPIC_PRESETS
-    : Object.entries(TOPIC_PRESETS || {}).map(([id, v]) =>
-        typeof v === 'string'
-          ? { id, label: `${id[0].toUpperCase()}${id.slice(1)} — ${v}`, prompt: v }
-          : { id, ...v }
-      );
-  return raw.map((item, idx) => {
-    if (typeof item === 'string') return { id: item, label: item, prompt: item };
-    const prompt = item.prompt || item.topic || item.text || '';
-    const label = item.label || item.name || prompt || item.id;
-    return { id: item.id || `t-${idx}`, label, prompt };
-  });
 }
 
 function parseFit(msg) {
@@ -152,6 +138,12 @@ const krList = document.getElementById('kr-list');
 const mdlSelect = document.getElementById('mdl-select');
 const mdlBackend = document.getElementById('mdl-backend');
 const mdlTopic = document.getElementById('mdl-topic');
+const mdlCustomFields = document.getElementById('mdl-custom-fields');
+const mdlCustomId = document.getElementById('mdl-custom-id');
+const mdlCustomDtype = document.getElementById('mdl-custom-dtype');
+const mdlCustomFormat = document.getElementById('mdl-custom-format');
+const mdlCustomRemove = document.getElementById('mdl-custom-remove');
+const CUSTOM_OPTION = '__custom__';
 const mdlSaveBtn = document.getElementById('mdl-save-btn');
 const mdlPreloadBtn = document.getElementById('mdl-preload-btn');
 const mdlPct = document.getElementById('mdl-pct');
@@ -244,17 +236,69 @@ function populateSelects() {
     opt.textContent = m.label;
     mdlSelect.appendChild(opt);
   }
+  for (const m of appState.settings?.customModels || []) {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = `${m.label || m.id} (custom)`;
+    mdlSelect.appendChild(opt);
+  }
+  const addOpt = document.createElement('option');
+  addOpt.value = CUSTOM_OPTION;
+  addOpt.textContent = 'Custom model...';
+  mdlSelect.appendChild(addOpt);
 
-  const topics = getTopicList();
-  for (const sel of [pgTopic, pgDecTopic, mdlTopic]) {
-    sel.innerHTML = '';
-    for (const t of topics) {
-      const opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = t.label;
-      sel.appendChild(opt);
-    }
-    sel.value = DEFAULT_TOPIC;
+  for (const input of [pgTopic, pgDecTopic, mdlTopic]) {
+    attachVibeCombo(input);
+  }
+}
+
+function savedCustomModel(id) {
+  return (appState.settings?.customModels || []).find((m) => m.id === id);
+}
+
+/** Show the custom fields for "Custom model..." or a saved custom model. */
+function syncCustomFields() {
+  const v = mdlSelect.value;
+  const isCustom = v === CUSTOM_OPTION || Boolean(savedCustomModel(v));
+  mdlCustomFields.classList.toggle('hidden', !isCustom);
+  mdlCustomRemove.classList.toggle('hidden', !savedCustomModel(v));
+  const saved = savedCustomModel(v);
+  if (saved) {
+    mdlCustomId.value = saved.id;
+    mdlCustomDtype.value = saved.dtype;
+    mdlCustomFormat.value = saved.promptFormat;
+  }
+}
+
+mdlSelect.addEventListener('change', syncCustomFields);
+
+mdlCustomRemove.addEventListener('click', async () => {
+  const id = mdlSelect.value;
+  const list = (appState.settings?.customModels || []).filter((m) => m.id !== id);
+  const res = await sendBg('SAVE_SETTINGS', { customModels: list, modelId: getModelList()[0].id });
+  if (res?.ok) {
+    appState.settings = res.settings;
+    populateSelects();
+    mdlSelect.value = res.settings.modelId;
+    syncCustomFields();
+    mdlStatusMsg.textContent = 'Custom model removed.';
+    mdlStatusMsg.className = 'msg';
+  }
+});
+
+function refreshVibeLists() {
+  const custom = appState.settings?.customTopics || [];
+  for (const input of [pgTopic, pgDecTopic, mdlTopic]) fillVibeList(input, custom);
+}
+
+async function rememberCustomVibe(text) {
+  const prev = appState.settings?.customTopics || [];
+  const next = rememberVibe(prev, text);
+  if (next === prev || JSON.stringify(next) === JSON.stringify(prev)) return;
+  const res = await sendBg('SAVE_SETTINGS', { customTopics: next });
+  if (res?.ok) {
+    appState.settings = res.settings;
+    refreshVibeLists();
   }
 }
 
@@ -425,7 +469,7 @@ pgEncodeBtn.addEventListener('click', async () => {
   const message = pgSecret.value;
   const key = pgPass.value;
   const handle = normalizeHandle(pgHandle.value);
-  const topic = pgTopic.value || DEFAULT_TOPIC;
+  const topic = vibeValue(pgTopic);
 
   if (!message) {
     pgEncodeStatus.textContent = 'Enter a message to encode.';
@@ -465,6 +509,7 @@ pgEncodeBtn.addEventListener('click', async () => {
     pgEncodeStatus.textContent =
       tweets.length > 1 ? `Encoded into ${tweets.length} thread tweets.` : 'Encoded successfully.';
     pgEncodeStatus.className = 'msg is-ok';
+    rememberCustomVibe(topic).catch(() => {});
 
     tweets.forEach((coverText, idx) => {
       const card = document.createElement('div');
@@ -544,7 +589,7 @@ pgDecodeBtn.addEventListener('click', async () => {
   const coverText = pgCoverInput.value.trim();
   const key = pgDecPass.value;
   const handle = normalizeHandle(pgDecHandle.value);
-  const topic = pgDecTopic.value || DEFAULT_TOPIC;
+  const topic = vibeValue(pgDecTopic);
 
   if (!coverText) {
     pgDecodeStatus.textContent = 'Paste a cover post first.';
@@ -568,10 +613,12 @@ pgDecodeBtn.addEventListener('click', async () => {
       const res = await sendBg('DECODE_THREAD', { tweets, key, handle, topic });
       if (!res?.ok) throw new Error(res?.error || 'Thread decode failed');
       renderDecodedResult(res.result);
+      if (res.result?.ok) rememberCustomVibe(topic).catch(() => {});
     } else {
       const res = await sendBg('DECODE', { coverText, key, handle, topic });
       if (!res?.ok) throw new Error(res?.error || 'Decode failed');
       renderDecodedResult(res.result);
+      if (res.result?.ok) rememberCustomVibe(topic).catch(() => {});
     }
   } catch (err) {
     pgDecodeStatus.textContent = err.message;
@@ -629,17 +676,50 @@ function backendChoiceFromSettings(settings) {
 }
 
 async function saveModelSettings() {
-  const modelId = mdlSelect.value;
-  const modelMeta = MODELS?.[modelId];
-  const supported = modelMeta?.dtypes || ['int8'];
-  const { device, dtype } = resolveBackendChoice(mdlBackend.value, supported);
-  const defaultTopic = mdlTopic.value || DEFAULT_TOPIC;
+  let modelId = mdlSelect.value;
+  let customModels = appState.settings?.customModels || [];
+  let dtype;
+  let device;
 
-  const res = await sendBg('SAVE_SETTINGS', { modelId, device, dtype, defaultTopic });
+  if (modelId === CUSTOM_OPTION || savedCustomModel(modelId)) {
+    const check = validateModelRepoId(mdlCustomId.value);
+    if (!check.ok) throw new Error(check.error);
+    modelId = check.id;
+    if (MODELS?.[modelId]) {
+      throw new Error('That model is already in the list above. Pick it there.');
+    }
+    const entry = {
+      id: modelId,
+      dtype: mdlCustomDtype.value,
+      promptFormat: mdlCustomFormat.value,
+      label: modelId.split('/').pop(),
+    };
+    customModels = [...customModels.filter((m) => m.id !== modelId), entry];
+    dtype = entry.dtype;
+    device = mdlBackend.value === 'webgpu' ? 'webgpu' : 'wasm';
+  } else {
+    const supported = MODELS?.[modelId]?.dtypes || ['int8'];
+    ({ device, dtype } = resolveBackendChoice(mdlBackend.value, supported));
+  }
+  const defaultTopic = vibeValue(mdlTopic);
+  const customTopics = rememberVibe(appState.settings?.customTopics, defaultTopic);
+
+  const res = await sendBg('SAVE_SETTINGS', {
+    modelId,
+    device,
+    dtype,
+    defaultTopic,
+    customTopics,
+    customModels,
+  });
   if (res?.ok) {
     appState.settings = res.settings;
-    pgTopic.value = defaultTopic;
-    pgDecTopic.value = defaultTopic;
+    refreshVibeLists();
+    setVibe(pgTopic, defaultTopic);
+    setVibe(pgDecTopic, defaultTopic);
+    populateSelects();
+    mdlSelect.value = res.settings.modelId;
+    syncCustomFields();
     mdlStatusMsg.textContent = 'Settings saved.';
     mdlStatusMsg.className = 'msg is-ok';
     return res.settings;
@@ -685,15 +765,18 @@ async function init() {
       appState.settings = stateRes.settings;
       appState.keyring = stateRes.keyring || [];
 
+      populateSelects();
       if (appState.settings?.modelId) mdlSelect.value = appState.settings.modelId;
+      syncCustomFields();
       if (appState.settings?.device || appState.settings?.dtype) {
         mdlBackend.value = backendChoiceFromSettings(appState.settings);
       }
       if (appState.settings?.defaultTopic) {
-        mdlTopic.value = appState.settings.defaultTopic;
-        pgTopic.value = appState.settings.defaultTopic;
-        pgDecTopic.value = appState.settings.defaultTopic;
+        setVibe(mdlTopic, appState.settings.defaultTopic);
+        setVibe(pgTopic, appState.settings.defaultTopic);
+        setVibe(pgDecTopic, appState.settings.defaultTopic);
       }
+      refreshVibeLists();
 
       renderKeyringList();
       renderKeyringDropdown();

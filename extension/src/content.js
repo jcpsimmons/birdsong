@@ -4,15 +4,12 @@ import {
   estimateFit,
   normalizeHandle,
 } from '../../packages/core/src/index.js';
+import { attachVibeCombo, fillVibeList, rememberVibe, setVibe, vibeValue } from './vibe.js';
 
 const BIRD_SVG = `
-<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M16 7h.01" />
-  <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20" />
-  <path d="m20 7 2 .5-2 .5" />
-  <path d="M10 18v3" />
-  <path d="M14 17.75V21" />
-  <path d="M7 18a6 6 0 0 0 3.84-10.61" />
+<svg viewBox="2 2 11 10" width="22" height="20" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+  <path d="M8 2h3v1h-3zM7 3h2v1h-2zM10 3h2v1h-2zM7 4h6v1h-6zM2 5h2v1h-2zM7 5h4v1h-4zM3 6h2v1h-2zM6 6h5v1h-5zM4 7h7v1h-7zM5 8h6v1h-6zM6 9h4v1h-4zM7 10h1v1h-1zM9 10h1v1h-1z" />
+  <path d="M5 11h8v1h-8z" opacity="0.55" />
 </svg>`;
 
 let activePopover = null;
@@ -36,25 +33,6 @@ function sendBgMessage(type, payload = {}) {
       reject(err);
     }
   });
-}
-
-function getTopicList() {
-  const raw = Array.isArray(TOPIC_PRESETS)
-    ? TOPIC_PRESETS
-    : Object.entries(TOPIC_PRESETS || {}).map(([id, v]) =>
-        typeof v === 'string'
-          ? { id, label: `${id[0].toUpperCase()}${id.slice(1)} — ${v}`, prompt: v }
-          : { id, ...v }
-      );
-  const items = raw.map((item, idx) => {
-    if (typeof item === 'string') {
-      return { id: item, label: item, prompt: item };
-    }
-    const prompt = item.prompt || item.topic || item.text || '';
-    const label = item.label || item.name || prompt || item.id;
-    return { id: item.id || `topic-${idx}`, label, prompt };
-  });
-  return items;
 }
 
 function parseFitInfo(message) {
@@ -247,10 +225,11 @@ async function openComposePopover(anchorBtn) {
   popover.innerHTML = `
     <div class="birdsong-popover-header">
       <div class="birdsong-brand">
-        <span>Birdsong</span>
+        <span class="birdsong-brand-title">:Birdsong</span>
         <span class="birdsong-brand-badge">Idle</span>
+        <a class="birdsong-brand-link" href="https://pdl.wtf" target="_blank" rel="noopener">pdl.wtf</a>
       </div>
-      <button type="button" class="birdsong-close-btn" aria-label="Close">&times;</button>
+      <button type="button" class="birdsong-close-btn" aria-label="Close">:q</button>
     </div>
 
     <div class="birdsong-field">
@@ -273,7 +252,7 @@ async function openComposePopover(anchorBtn) {
         <div class="birdsong-label-row">
           <label class="birdsong-label" for="bs-topic-select">Cover Vibe</label>
         </div>
-        <select id="bs-topic-select" class="birdsong-select"></select>
+        <input id="bs-topic-select" class="birdsong-input" type="text" />
       </div>
     </div>
 
@@ -319,14 +298,8 @@ async function openComposePopover(anchorBtn) {
   closeBtn.addEventListener('click', closePopover);
 
   // Populate topics
-  const topics = getTopicList();
-  for (const t of topics) {
-    const opt = document.createElement('option');
-    opt.value = t.id;
-    opt.textContent = t.label;
-    topicSelect.appendChild(opt);
-  }
-  topicSelect.value = DEFAULT_TOPIC;
+  attachVibeCombo(topicSelect);
+  let customVibes = [];
 
   function refreshFit() {
     const fit = parseFitInfo(msgInput.value);
@@ -389,8 +362,10 @@ async function openComposePopover(anchorBtn) {
       }
 
       if (stateRes.settings?.defaultTopic) {
-        topicSelect.value = stateRes.settings.defaultTopic;
+        setVibe(topicSelect, stateRes.settings.defaultTopic);
       }
+      customVibes = stateRes.settings?.customTopics || [];
+      fillVibeList(topicSelect, customVibes);
     }
     if (statusRes?.ok) {
       latestModelStatus = statusRes.status || 'idle';
@@ -461,7 +436,7 @@ async function openComposePopover(anchorBtn) {
     const message = msgInput.value;
     const key = passInput.value;
     const handle = normalizeHandle(handleInput.value);
-    const topic = topicSelect.value || DEFAULT_TOPIC;
+    const topic = vibeValue(topicSelect);
 
     if (!message) {
       statusMsg.textContent = 'Enter a secret message to encode.';
@@ -520,6 +495,12 @@ async function openComposePopover(anchorBtn) {
           ? `Encoded into ${tweets.length} thread posts.`
           : 'Encoded! Ready to insert into X.';
       renderEncodedTweets(tweets);
+      const nextVibes = rememberVibe(customVibes, topic);
+      if (nextVibes !== customVibes && JSON.stringify(nextVibes) !== JSON.stringify(customVibes)) {
+        customVibes = nextVibes;
+        fillVibeList(topicSelect, customVibes);
+        sendBgMessage('SAVE_SETTINGS', { customTopics: nextVibes }).catch(() => {});
+      }
     } catch (err) {
       statusMsg.textContent = err.message;
       statusMsg.classList.add('is-error');

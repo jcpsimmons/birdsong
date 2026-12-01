@@ -5,6 +5,7 @@ Hide encrypted, MAC-authenticated messages inside ordinary `<= 280`-character X 
 - **Fine-tuned ONNX weights:** [`drjoshcsimmons/birdsong-smollm2-360m-onnx`](https://huggingface.co/drjoshcsimmons/birdsong-smollm2-360m-onnx) (`364.1 MB` `int8` + `1.45 GB` `fp32`)
 - **Wire protocol:** [`SPEC.md`](SPEC.md)
 - **Empirical benchmarks:** [`experiments/RESULTS.md`](experiments/RESULTS.md)
+- **Made by:** [Plausible Deniability Labs](https://pdl.wtf)
 
 ---
 
@@ -72,6 +73,18 @@ To load in Chrome:
 *(Run `npm run test:e2e` to execute the live ONNX round-trip tests against `SmolLM2-135M-Instruct-ONNX` and `drjoshcsimmons/birdsong-smollm2-360m-onnx`.)*
 
 ---
+
+## Bring Your Own Model
+
+The Model tab accepts any ONNX causal LM that transformers.js can load, such as `onnx-community/Qwen2.5-0.5B-Instruct`. Pick "Custom model...", then fill in:
+
+- **Hugging Face repo id**: `owner/name`. The repo needs tokenizer files and `onnx/model_<dtype>.onnx` (`model.onnx` for fp32).
+- **dtype**: `int8`, `q4f16`, `fp16`, `fp32` or `q4`. It must match a file that exists in the repo.
+- **Prompt format**: `chatml-user` (user turn only, like the fine-tuned model), `chatml-system` (stock SmolLM2 with the system prompt), `chat-template` (the tokenizer's own template, user turn only) or `raw` (the vibe text followed by a newline).
+
+Saved custom models appear in the model list and can be removed there. Weights download from huggingface.co into the browser cache. Private or gated repos will fail to load.
+
+Sender and receiver must use the exact same repo, dtype, backend, prompt format and vibe. Any difference changes the token probabilities and decoding fails. Floating point results can differ between backends (Wasm vs WebGPU), so use the same backend on both sides. Only the three built-in models have been checked for determinism. Loading a model from a local folder is not supported.
 
 ## Repository Layout
 
